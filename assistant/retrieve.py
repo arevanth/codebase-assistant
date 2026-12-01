@@ -2,12 +2,13 @@
 Stage 2, step 3: find the chunks most relevant to a question.
 
 Usage (after running index.py):
-    python retrieve.py "How does the payment retry logic work?"
+    python -m assistant.retrieve "How does the payment retry logic work?"
 """
 import sys
 import threading
 
 import chromadb
+from chromadb.errors import NotFoundError
 
 from assistant.index import COLLECTION_NAME, DB_PATH
 
@@ -15,6 +16,10 @@ TOP_K = 5
 
 _collection = None
 _collection_lock = threading.Lock()
+
+
+class IndexNotFoundError(RuntimeError):
+    """The Chroma collection doesn't exist yet: index.py hasn't been run."""
 
 
 def get_collection():
@@ -29,8 +34,10 @@ def get_collection():
             client = chromadb.PersistentClient(path=DB_PATH)
             try:
                 _collection = client.get_collection(COLLECTION_NAME)
-            except Exception:
-                sys.exit(f"No '{COLLECTION_NAME}' collection found. Run index.py first.")
+            except NotFoundError as error:
+                raise IndexNotFoundError(
+                    f"No '{COLLECTION_NAME}' collection in {DB_PATH}. Run index.py first."
+                ) from error
         return _collection
 
 
@@ -54,9 +61,14 @@ def retrieve(question: str, k: int = TOP_K) -> list[dict]:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit('usage: python retrieve.py "<question>"')
+        sys.exit('usage: python -m assistant.retrieve "<question>"')
 
-    for rank, chunk in enumerate(retrieve(sys.argv[1]), 1):
+    try:
+        chunks = retrieve(sys.argv[1])
+    except IndexNotFoundError as error:
+        sys.exit(str(error))
+
+    for rank, chunk in enumerate(chunks, 1):
         print(
             f"{rank}. {chunk['distance']:.3f}  {chunk['name']:<28} "
             f"L{chunk['start_line']}-{chunk['end_line']}  {chunk['path']}"

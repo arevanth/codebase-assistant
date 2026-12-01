@@ -7,16 +7,14 @@ what the CLI runs.
 Usage (after running index.py):
     python -m assistant.rag "How does the payment retry logic work?"
 """
+import functools
 import json
 import sys
 import time
 
 import anthropic
-from dotenv import load_dotenv
 
-from assistant.retrieve import retrieve
-
-load_dotenv()
+from assistant.retrieve import IndexNotFoundError, retrieve
 
 MODEL = "claude-sonnet-5-5"
 MAX_TOKENS = 1024
@@ -62,6 +60,17 @@ def build_prompt(question: str, chunks: list[dict]) -> str:
     return f"<context>\n{context}\n</context>\n\n<question>{question}</question>"
 
 
+@functools.cache
+def get_client() -> anthropic.Anthropic:
+    """One shared client per process, created on first use.
+
+    The client holds a connection pool, so reusing it avoids a new TLS
+    handshake per request. It's thread-safe, so concurrent callers can share it.
+    Created lazily so importing this module doesn't need an API key.
+    """
+    return anthropic.Anthropic()
+
+
 def answer_question(question: str) -> dict:
     """Retrieve chunks, ask Claude, and return everything as a dict."""
     start = time.perf_counter()
@@ -70,8 +79,7 @@ def answer_question(question: str) -> dict:
     chunks = retrieve(question, k=TOP_K)
 
     # 2. Generate (structured output)
-    client = anthropic.Anthropic()
-    response = client.messages.create(
+    response = get_client().messages.create(
         model=MODEL,
         max_tokens=MAX_TOKENS,
         system=SYSTEM_PROMPT,
@@ -102,10 +110,17 @@ def answer_question(question: str) -> dict:
 
 
 if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    load_dotenv()  # local development only; production sets real env vars
+
     if len(sys.argv) != 2:
         sys.exit('usage: python -m assistant.rag "<question>"')
 
-    result = answer_question(sys.argv[1])
+    try:
+        result = answer_question(sys.argv[1])
+    except IndexNotFoundError as error:
+        sys.exit(str(error))
 
     print("Retrieved:")
     for rank, c in enumerate(result["retrieved"], 1):

@@ -8,6 +8,7 @@ same thing a user reads.
 
 Used by evals/langfuse_eval.py.
 """
+import functools
 import json
 
 import anthropic
@@ -71,8 +72,14 @@ def judge_prompt(case: dict, answer: str) -> str:
     )
 
 
-def judge(client: anthropic.Anthropic, case: dict, answer: str) -> dict:
-    response = client.messages.create(
+@functools.cache
+def get_client() -> anthropic.Anthropic:
+    """One shared, thread-safe client for all judge calls, created on first use."""
+    return anthropic.Anthropic()
+
+
+def judge(case: dict, answer: str) -> dict:
+    response = get_client().messages.create(
         model=JUDGE_MODEL,
         max_tokens=1024,
         system=JUDGE_SYSTEM_PROMPT,

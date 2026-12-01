@@ -9,7 +9,6 @@ import asyncio
 import json
 from pathlib import Path
 
-import anthropic
 from dotenv import load_dotenv
 from langfuse import Evaluation, get_client
 
@@ -133,7 +132,7 @@ async def judge_check(*, input, output, expected_output, metadata, **kwargs):
         "type": metadata["type"],
         "key_facts": metadata["key_facts"],
     }
-    verdict = await asyncio.to_thread(judge, anthropic.Anthropic(), case, answer["answer"])
+    verdict = await asyncio.to_thread(judge, case, answer["answer"])
     return Evaluation(name=name, value=VERDICT_VALUES[verdict["verdict"]],
                       comment=f"{verdict['verdict']}: {verdict['reason']}")
 
