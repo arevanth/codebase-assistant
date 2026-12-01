@@ -1,0 +1,19 @@
+# Secrets (API keys)
+.env
+
+# Virtual environment
+.venv/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Local Chroma vector database (rebuilt by index.py)
+data/
+
+# IDE / OS files
+.idea/
+.DS_Store
+
+# Generated eval output (re-create by running the evals)
+evals/results/

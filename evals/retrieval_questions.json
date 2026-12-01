@@ -1,0 +1,77 @@
+[
+  {
+    "id": "retry-logic",
+    "question": "How does the payment retry logic work?",
+    "expected": [
+      "orders/service.py::OrderService.pay"
+    ]
+  },
+  {
+    "id": "refund-calc",
+    "question": "How are refunds calculated when an order is cancelled?",
+    "expected": [
+      "orders/service.py::OrderService.cancel_order"
+    ]
+  },
+  {
+    "id": "refund-45min",
+    "question": "A customer cancels a paid $100 order 45 minutes after placing it. How much is refunded?",
+    "expected": [
+      "orders/service.py::OrderService.cancel_order",
+      "config.py::<module>"
+    ]
+  },
+  {
+    "id": "transitions-used",
+    "question": "Where is ALLOWED_TRANSITIONS used?",
+    "expected": [
+      "orders/service.py::<module>",
+      "orders/service.py::OrderService._transition"
+    ]
+  },
+  {
+    "id": "retry-bug",
+    "question": "Is there a bug if a customer retries payment after it failed?",
+    "expected": [
+      "orders/service.py::OrderService.pay",
+      "orders/service.py::<module>"
+    ]
+  },
+  {
+    "id": "double-charge",
+    "question": "How does the code prevent charging a customer twice when retrying?",
+    "expected": [
+      "orders/service.py::OrderService.pay",
+      "payments/gateway.py::PaymentGateway"
+    ]
+  },
+  {
+    "id": "discount-stack",
+    "question": "What happens if you apply two discounts to the same order?",
+    "expected": [
+      "orders/service.py::OrderService.apply_discount"
+    ]
+  },
+  {
+    "id": "cancel-shipped",
+    "question": "Can a shipped order be cancelled?",
+    "expected": [
+      "orders/service.py::OrderService.cancel_order"
+    ]
+  },
+  {
+    "id": "token-signature",
+    "question": "How is a session token's signature checked?",
+    "expected": [
+      "auth/tokens.py::verify_token"
+    ]
+  },
+  {
+    "id": "fraud-threshold",
+    "question": "Above what order total is payment held for fraud review?",
+    "expected": [
+      "orders/service.py::OrderService.pay",
+      "config.py::<module>"
+    ]
+  }
+]

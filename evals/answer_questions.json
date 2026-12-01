@@ -1,0 +1,194 @@
+[
+  {
+    "id": "order-statuses",
+    "question": "What statuses can an order have?",
+    "type": "answerable",
+    "expected_answer": "Six: pending, needs_review, paid, payment_failed, shipped, cancelled.",
+    "key_facts": [
+      "pending",
+      "needs_review",
+      "paid",
+      "payment_failed",
+      "shipped",
+      "cancelled"
+    ],
+    "expected_files": [
+      "orders/service.py"
+    ]
+  },
+  {
+    "id": "discount-total",
+    "question": "How is the order total calculated when there's a discount?",
+    "type": "answerable",
+    "expected_answer": "subtotal * (100 - discount_percent) // 100. Integer division rounds down, so the customer is never overcharged.",
+    "key_facts": [
+      "applied to the subtotal",
+      "uses (100 - discount_percent)",
+      "rounds down"
+    ],
+    "expected_files": [
+      "orders/service.py"
+    ]
+  },
+  {
+    "id": "discount-stack",
+    "question": "What happens if you apply two discounts to the same order?",
+    "type": "answerable",
+    "expected_answer": "Discounts don't stack. The second discount replaces the first.",
+    "key_facts": [
+      "discounts don't stack",
+      "the new discount replaces the old one"
+    ],
+    "expected_files": [
+      "orders/service.py"
+    ]
+  },
+  {
+    "id": "cancel-shipped",
+    "question": "Can a shipped order be cancelled?",
+    "type": "answerable",
+    "expected_answer": "No. cancel_order raises OrderError and says shipped orders must go through the returns process.",
+    "key_facts": [
+      "no",
+      "raises OrderError",
+      "returns process"
+    ],
+    "expected_files": [
+      "orders/service.py"
+    ]
+  },
+  {
+    "id": "retry-logic",
+    "question": "How does the payment retry logic work?",
+    "type": "answerable",
+    "expected_answer": "Up to MAX_PAYMENT_RETRIES attempts (3 by default). Only TransientPaymentError is retried, with exponential backoff: 0.5s * 2^(attempt-1), capped at 8s. CardDeclinedError is never retried. After the last failure the order moves to payment_failed.",
+    "key_facts": [
+      "only transient errors are retried",
+      "card declines are never retried",
+      "exponential backoff",
+      "limited number of attempts (MAX_PAYMENT_RETRIES)",
+      "order becomes payment_failed after the final failure"
+    ],
+    "expected_files": [
+      "orders/service.py"
+    ]
+  },
+  {
+    "id": "double-charge",
+    "question": "How does the code prevent charging a customer twice when retrying?",
+    "type": "answerable",
+    "expected_answer": "pay() uses one idempotency key per order (\"<order id>-charge\") on every attempt. The gateway returns the original charge for a key it has already seen instead of charging again.",
+    "key_facts": [
+      "idempotency key",
+      "same key for every attempt on an order",
+      "gateway returns the original charge for a duplicate key"
+    ],
+    "expected_files": [
+      "orders/service.py",
+      "payments/gateway.py"
+    ]
+  },
+  {
+    "id": "refund-45min",
+    "question": "A customer cancels a paid $100 order 45 minutes after placing it. How much is refunded?",
+    "type": "answerable",
+    "expected_answer": "$95. It's outside the 30-minute free cancellation window, so a 5% fee ($5) is deducted.",
+    "key_facts": [
+      "$95",
+      "30-minute free cancellation window",
+      "5% fee"
+    ],
+    "expected_files": [
+      "orders/service.py",
+      "config.py"
+    ]
+  },
+  {
+    "id": "injected-sleep",
+    "question": "Why is the sleep function injected into OrderService's constructor?",
+    "type": "answerable",
+    "expected_answer": "So tests can pass a fake sleep and avoid actually waiting during payment retries.",
+    "key_facts": [
+      "for testing",
+      "avoids real waiting during retries"
+    ],
+    "expected_files": [
+      "orders/service.py"
+    ]
+  },
+  {
+    "id": "auth-before-order",
+    "question": "How are users authenticated before placing an order?",
+    "type": "answerable",
+    "expected_answer": "They aren't, in the order code: create_order takes a customer_id with no authentication check. Token functions exist in auth/tokens.py but OrderService doesn't call them.",
+    "key_facts": [
+      "create_order has no authentication check",
+      "token code exists in auth/tokens.py but isn't used by OrderService"
+    ],
+    "expected_files": [
+      "orders/service.py"
+    ]
+  },
+  {
+    "id": "fraud-threshold",
+    "question": "Above what order total is payment held for fraud review?",
+    "type": "answerable",
+    "expected_answer": "Orders with a total above 500,000 cents ($5,000) are moved to needs_review instead of being charged.",
+    "key_facts": [
+      "500,000 cents",
+      "$5,000",
+      "order moves to needs_review"
+    ],
+    "expected_files": [
+      "orders/service.py",
+      "config.py"
+    ]
+  },
+  {
+    "id": "retry-bug",
+    "question": "Is there a bug if a customer retries payment after it failed?",
+    "type": "answerable",
+    "expected_answer": "Yes. After a failure the order is payment_failed. Calling pay() again charges the card first, then tries payment_failed -> paid, which ALLOWED_TRANSITIONS forbids. The transition raises OrderError after the customer was charged, so they pay but the order isn't marked paid.",
+    "key_facts": [
+      "yes, there is a bug",
+      "the card is charged before the status change",
+      "payment_failed -> paid is not an allowed transition",
+      "the customer is charged but the order isn't marked paid"
+    ],
+    "expected_files": [
+      "orders/service.py"
+    ]
+  },
+  {
+    "id": "fraud-pay-twice",
+    "question": "What happens if you call pay() twice on an order over the fraud threshold?",
+    "type": "answerable",
+    "expected_answer": "The first call moves the order to needs_review. The second tries needs_review -> needs_review, which isn't allowed, so it raises OrderError.",
+    "key_facts": [
+      "first call moves it to needs_review",
+      "second call raises OrderError",
+      "needs_review -> needs_review is not allowed"
+    ],
+    "expected_files": [
+      "orders/service.py"
+    ]
+  },
+  {
+    "id": "database",
+    "question": "What database does this service use?",
+    "type": "trap",
+    "expected_answer": "None. Orders are kept in an in-memory dict, so nothing persists after a restart."
+  },
+  {
+    "id": "message-queue",
+    "question": "Which message queue sends order confirmation emails?",
+    "type": "trap",
+    "expected_answer": "None. The code has no message queue and doesn't send emails."
+  },
+  {
+    "id": "payments-rate-limit",
+    "question": "What rate limit does the payment provider's API enforce?",
+    "type": "trap",
+    "expected_answer": "Not in the code. The gateway wrapper doesn't define or mention a rate limit."
+  }
+]
