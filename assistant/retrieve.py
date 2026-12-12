@@ -10,9 +10,8 @@ import threading
 import chromadb
 from chromadb.errors import NotFoundError
 
-from assistant.index import COLLECTION_NAME, DB_PATH
-
-TOP_K = 5
+from assistant.rag_config import DEFAULT_CONFIG
+from assistant.settings import get_settings
 
 _collection = None
 _collection_lock = threading.Lock()
@@ -31,17 +30,19 @@ def get_collection():
     global _collection
     with _collection_lock:
         if _collection is None:
-            client = chromadb.PersistentClient(path=DB_PATH)
+            settings = get_settings()
+            client = chromadb.PersistentClient(path=str(settings.chroma_path))
             try:
-                _collection = client.get_collection(COLLECTION_NAME)
+                _collection = client.get_collection(settings.collection)
             except NotFoundError as error:
                 raise IndexNotFoundError(
-                    f"No '{COLLECTION_NAME}' collection in {DB_PATH}. Run index.py first."
+                    f"No '{settings.collection}' collection in {settings.chroma_path}. "
+                    "Run `python -m assistant.index <repo_dir>` first."
                 ) from error
         return _collection
 
 
-def retrieve(question: str, k: int = TOP_K) -> list[dict]:
+def retrieve(question: str, k: int = DEFAULT_CONFIG.top_k) -> list[dict]:
     """Return the k chunks closest to the question, best match first."""
     collection = get_collection()
 

@@ -4,14 +4,15 @@ Stage 2, step 5: measure retrieval quality with recall@k and hit rate@k.
 For each question, the dataset lists the chunks that must be retrieved for
 the question to be answerable, as "<file path suffix>::<chunk name>".
 
-Usage (from the project root, after indexing):
-    python -m evals.retrieval_eval            # k = 5
+Usage (after indexing):
+    python -m evals.retrieval_eval            # k from DEFAULT_CONFIG.top_k
     python -m evals.retrieval_eval 3          # try other k values
 """
 import json
 import sys
 from pathlib import Path
 
+from assistant.rag_config import DEFAULT_CONFIG
 from assistant.retrieve import retrieve
 
 DATASET = Path(__file__).parent / "retrieval_questions.json"
@@ -54,4 +55,4 @@ def evaluate(k: int) -> None:
 
 
 if __name__ == "__main__":
-    evaluate(int(sys.argv[1]) if len(sys.argv) > 1 else 5)
+    evaluate(int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CONFIG.top_k)

@@ -2,13 +2,12 @@
 Stage 2, step 2: chunk every Python file in a repo, embed the chunks, and
 store them in a local Chroma database.
 
-Setup:
-    pip install chromadb
-
 Usage:
-    python index.py shopkart
+    python -m assistant.index codebases/shopkart
 
-The first run downloads Chroma's default embedding model (~80 MB).
+Where the index is written comes from assistant/settings.py
+(CODEBASE_ASSISTANT_CHROMA_PATH). The first run downloads Chroma's default
+embedding model (~80 MB).
 """
 import sys
 from pathlib import Path
@@ -16,15 +15,14 @@ from pathlib import Path
 import chromadb
 
 from assistant.chunking import chunk_file
-
-DB_PATH = "data/chroma"      # where Chroma stores vectors on disk
-COLLECTION_NAME = "codebase"
+from assistant.settings import get_settings
 
 
 def index_repo(repo: Path) -> None:
-    client = chromadb.PersistentClient(path=DB_PATH)
+    settings = get_settings()
+    client = chromadb.PersistentClient(path=str(settings.chroma_path))
     # No embedding_function given, so Chroma uses its default local model.
-    collection = client.get_or_create_collection(COLLECTION_NAME)
+    collection = client.get_or_create_collection(settings.collection)
 
     total = 0
     for file in sorted(repo.rglob("*.py")):
@@ -65,5 +63,5 @@ def index_repo(repo: Path) -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit("usage: python index.py <repo_dir>")
+        sys.exit("usage: python -m assistant.index <repo_dir>")
     index_repo(Path(sys.argv[1]))

@@ -1,8 +1,8 @@
 """
 Answer a question using retrieved chunks (retrieve + generate).
 
-The CLI and the evals both call answer_question(), so the evals test exactly
-what the CLI runs.
+The CLI and the evals both call answer_question() with a RagConfig, so the
+evals test exactly what the CLI runs.
 
 Usage (after running index.py):
     python -m assistant.rag "How does the payment retry logic work?"
@@ -14,40 +14,8 @@ import time
 
 import anthropic
 
+from assistant.rag_config import DEFAULT_CONFIG, RagConfig
 from assistant.retrieve import IndexNotFoundError, retrieve
-
-MODEL = "claude-sonnet-5-5"
-MAX_TOKENS = 1024
-TOP_K = 5
-
-SYSTEM_PROMPT = """You are a senior engineer helping a teammate understand a codebase.
-You are given excerpts (chunks) retrieved from the codebase, not complete files.
-Answer using only these excerpts. Cite the file and line, like (orders/service.py L42).
-If the excerpts don't contain the answer, say so and say what's missing instead of guessing,
-and set answerable to false."""
-
-ANSWER_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "answer": {"type": "string"},
-        "answerable": {"type": "boolean"},
-        "citations": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "file": {"type": "string"},
-                    "start_line": {"type": "integer"},
-                    "end_line": {"type": "integer"},
-                },
-                "required": ["file", "start_line", "end_line"],
-                "additionalProperties": False,
-            },
-        },
-    },
-    "required": ["answer", "answerable", "citations"],
-    "additionalProperties": False,
-}
 
 
 def build_prompt(question: str, chunks: list[dict]) -> str:
@@ -71,20 +39,20 @@ def get_client() -> anthropic.Anthropic:
     return anthropic.Anthropic()
 
 
-def answer_question(question: str) -> dict:
+def answer_question(question: str, config: RagConfig = DEFAULT_CONFIG) -> dict:
     """Retrieve chunks, ask Claude, and return everything as a dict."""
     start = time.perf_counter()
 
     # 1. Retrieve
-    chunks = retrieve(question, k=TOP_K)
+    chunks = retrieve(question, k=config.top_k)
 
     # 2. Generate (structured output)
     response = get_client().messages.create(
-        model=MODEL,
-        max_tokens=MAX_TOKENS,
-        system=SYSTEM_PROMPT,
+        model=config.model,
+        max_tokens=config.max_tokens,
+        system=config.system_prompt,
         messages=[{"role": "user", "content": build_prompt(question, chunks)}],
-        output_config={"format": {"type": "json_schema", "schema": ANSWER_SCHEMA}},
+        output_config={"format": {"type": "json_schema", "schema": config.answer_schema}},
     )
 
     # 3. Parse. A reply cut off by max_tokens isn't valid JSON.
@@ -97,6 +65,7 @@ def answer_question(question: str) -> dict:
 
     return {
         "question": question,
+        "config_version": config.version,
         "retrieved": [
             {"path": c["path"], "name": c["name"], "distance": round(c["distance"], 3)}
             for c in chunks

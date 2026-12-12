@@ -5,6 +5,8 @@ both run a RagConfig, so what you test is exactly what you ship.
 To try a change (new prompt, different top_k), create a new config with a new
 version instead of editing an existing one, then compare the two in evals.
 """
+import hashlib
+import json
 from dataclasses import dataclass, field
 
 SYSTEM_PROMPT = """You are a senior engineer helping a teammate understand a codebase.
@@ -48,6 +50,27 @@ class RagConfig:
     # Recorded for traceability only: retrieval still uses Chroma's default
     # model, set when the index was built. Changing this field changes nothing yet.
     embedding_model: str
+
+    def as_metadata(self) -> dict[str, str]:
+        """Flat string fields for tracing tools (e.g. Langfuse run metadata).
+
+        The prompt and schema are long, so they're recorded as short hashes.
+        If either is edited without bumping `version`, the hash still changes,
+        which makes the mistake visible when comparing runs.
+        """
+        return {
+            "config_version": self.version,
+            "model": self.model,
+            "max_tokens": str(self.max_tokens),
+            "top_k": str(self.top_k),
+            "embedding_model": self.embedding_model,
+            "system_prompt_sha": _short_hash(self.system_prompt),
+            "answer_schema_sha": _short_hash(json.dumps(self.answer_schema, sort_keys=True)),
+        }
+
+
+def _short_hash(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
 DEFAULT_CONFIG = RagConfig(

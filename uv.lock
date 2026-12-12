@@ -492,6 +492,7 @@ source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
     { name = "chromadb" },
+    { name = "pydantic-settings" },
     { name = "python-dotenv" },
 ]
 
@@ -504,6 +505,7 @@ dev = [
 requires-dist = [
     { name = "anthropic", specifier = ">=2.14,<3" },
     { name = "chromadb", specifier = ">=1.5.9,<2" },
+    { name = "pydantic-settings", specifier = ">=2.16,<3" },
     { name = "python-dotenv", specifier = ">=1.2.4,<2" },
 ]
 

@@ -7,19 +7,29 @@ Usage (from the project root):
 """
 import asyncio
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
 from langfuse import Evaluation, get_client
 
 from assistant.rag import answer_question
-from evals.judge import judge
+from assistant.rag_config import DEFAULT_CONFIG
+from evals.judge import JUDGE_MODEL, judge
 
 load_dotenv()
 
 VERDICT_VALUES = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
 
 DATASET = Path(__file__).with_name("answer_questions.json")
+
+# The config under test. To compare a change, define a new RagConfig with a new
+# version in rag_config.py, point this at it, and compare runs in Langfuse.
+CONFIG = DEFAULT_CONFIG
+
+# Stable across runs, so every config version's runs sit side by side in one
+# Langfuse experiment. Each run is named after the config version it tested.
+EXPERIMENT_NAME = "answer-eval"
 
 
 def load_items() -> list[dict]:
@@ -45,7 +55,7 @@ async def task(*, item, **kwargs):
     Async + to_thread so Langfuse can run items concurrently; a plain sync
     function would block its event loop and run every item one at a time.
     """
-    return await asyncio.to_thread(answer_question, item["input"])
+    return await asyncio.to_thread(answer_question, item["input"], CONFIG)
 
 
 def trap_check(*, output, metadata, **kwargs):
@@ -140,7 +150,9 @@ async def judge_check(*, input, output, expected_output, metadata, **kwargs):
 def main() -> None:
     langfuse = get_client()  # reads LANGFUSE_* keys from the environment
     result = langfuse.run_experiment(
-        name="rag-v1",
+        name=EXPERIMENT_NAME,
+        run_name=f"{CONFIG.version} {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
+        metadata={**CONFIG.as_metadata(), "judge_model": JUDGE_MODEL},
         data=load_items(),
         task=task,
         evaluators=[trap_check, answered_check, retrieval_check, citation_check, judge_check],
