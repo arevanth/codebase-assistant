@@ -3,8 +3,10 @@ Step 2: run the answer eval as a Langfuse experiment, using the dataset
 from git (local data, nothing uploaded).
 
 Usage (from the project root):
-    python -m evals.langfuse_eval
+    python -m evals.langfuse_eval                          # rag-v1
+    python -m evals.langfuse_eval --config rag-v2-hybrid   # any version in CONFIGS
 """
+import argparse
 import asyncio
 import json
 from datetime import datetime, timezone
@@ -14,7 +16,7 @@ from dotenv import load_dotenv
 from langfuse import Evaluation, get_client
 
 from assistant.rag import answer_question
-from assistant.rag_config import DEFAULT_CONFIG
+from assistant.rag_config import CONFIGS, DEFAULT_CONFIG, RagConfig
 from evals.judge import JUDGE_MODEL, judge
 
 load_dotenv()
@@ -22,10 +24,6 @@ load_dotenv()
 VERDICT_VALUES = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
 
 DATASET = Path(__file__).with_name("answer_questions.json")
-
-# The config under test. To compare a change, define a new RagConfig with a new
-# version in rag_config.py, point this at it, and compare runs in Langfuse.
-CONFIG = DEFAULT_CONFIG
 
 # Stable across runs, so every config version's runs sit side by side in one
 # Langfuse experiment. Each run is named after the config version it tested.
@@ -49,13 +47,15 @@ def load_items() -> list[dict]:
     return items
 
 
-async def task(*, item, **kwargs):
-    """The system under test: the same function the CLI uses.
+def make_task(config: RagConfig):
+    """The system under test: the same function the CLI uses, with `config`.
 
     Async + to_thread so Langfuse can run items concurrently; a plain sync
     function would block its event loop and run every item one at a time.
     """
-    return await asyncio.to_thread(answer_question, item["input"], CONFIG)
+    async def task(*, item, **kwargs):
+        return await asyncio.to_thread(answer_question, item["input"], config)
+    return task
 
 
 def trap_check(*, output, metadata, **kwargs):
@@ -148,13 +148,18 @@ async def judge_check(*, input, output, expected_output, metadata, **kwargs):
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", choices=sorted(CONFIGS), default=DEFAULT_CONFIG.version,
+                        help="RagConfig version to evaluate (see assistant/rag_config.py)")
+    config = CONFIGS[parser.parse_args().config]
+
     langfuse = get_client()  # reads LANGFUSE_* keys from the environment
     result = langfuse.run_experiment(
         name=EXPERIMENT_NAME,
-        run_name=f"{CONFIG.version} {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
-        metadata={**CONFIG.as_metadata(), "judge_model": JUDGE_MODEL},
+        run_name=f"{config.version} {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
+        metadata={**config.as_metadata(), "judge_model": JUDGE_MODEL},
         data=load_items(),
-        task=task,
+        task=make_task(config),
         evaluators=[trap_check, answered_check, retrieval_check, citation_check, judge_check],
         max_concurrency=5,  # stay well under API rate limits
     )

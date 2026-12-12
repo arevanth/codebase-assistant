@@ -5,15 +5,17 @@ For each question, the dataset lists the chunks that must be retrieved for
 the question to be answerable, as "<file path suffix>::<chunk name>".
 
 Usage (after indexing):
-    python -m evals.retrieval_eval            # k from DEFAULT_CONFIG.top_k
-    python -m evals.retrieval_eval 3          # try other k values
+    python -m evals.retrieval_eval                      # vector, k from DEFAULT_CONFIG.top_k
+    python -m evals.retrieval_eval -k 3                 # try other k values
+    python -m evals.retrieval_eval --strategy hybrid    # vector | bm25 | hybrid
+    python -m evals.retrieval_eval --strategy all       # compare all three
 """
+import argparse
 import json
-import sys
 from pathlib import Path
 
 from assistant.rag_config import DEFAULT_CONFIG
-from assistant.retrieve import retrieve
+from assistant.search import retrieve
 
 DATASET = Path(__file__).parent / "retrieval_questions.json"
 
@@ -24,12 +26,14 @@ def matches(chunk: dict, expected: str) -> bool:
     return chunk["path"].endswith(path_suffix) and chunk["name"] == name
 
 
-def evaluate(k: int) -> None:
+def evaluate(k: int, strategy: str) -> tuple[float, float]:
+    """Print per-question results and return (recall@k, hit rate@k)."""
     cases = json.loads(DATASET.read_text())
     recalls, hits = [], []
+    print(f"== {strategy}")
 
     for case in cases:
-        results = retrieve(case["question"], k=k)
+        results = retrieve(case["question"], k=k, strategy=strategy)
 
         found, missing = [], []
         for exp in case["expected"]:
@@ -50,9 +54,26 @@ def evaluate(k: int) -> None:
         print(line)
 
     n = len(cases)
-    print(f"\nrecall@{k}:   {sum(recalls) / n:.2f}")
-    print(f"hit rate@{k}: {sum(hits) / n:.2f}   ({n} questions)")
+    recall, hit_rate = sum(recalls) / n, sum(hits) / n
+    print(f"\nrecall@{k}:   {recall:.2f}")
+    print(f"hit rate@{k}: {hit_rate:.2f}   ({n} questions)\n")
+    return recall, hit_rate
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-k", type=int, default=DEFAULT_CONFIG.top_k)
+    parser.add_argument("--strategy", choices=["vector", "bm25", "hybrid", "all"], default="vector")
+    args = parser.parse_args()
+
+    strategies = ["vector", "bm25", "hybrid"] if args.strategy == "all" else [args.strategy]
+    summary = {strategy: evaluate(args.k, strategy) for strategy in strategies}
+
+    if len(summary) > 1:
+        print(f"{'strategy':<8}  recall@{args.k}  hit rate@{args.k}")
+        for strategy, (recall, hit_rate) in summary.items():
+            print(f"{strategy:<8}  {recall:>8.2f}  {hit_rate:>10.2f}")
 
 
 if __name__ == "__main__":
-    evaluate(int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CONFIG.top_k)
+    main()

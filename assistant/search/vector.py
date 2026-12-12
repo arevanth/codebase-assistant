@@ -1,16 +1,13 @@
 """
-Stage 2, step 3: find the chunks most relevant to a question.
-
-Usage (after running index.py):
-    python -m assistant.retrieve "How does the payment retry logic work?"
+Vector (semantic) search: embed the question and return the chunks whose
+embeddings are closest. Good at meaning ("how are refunds calculated?"),
+weak at exact identifiers ("FRAUD_REVIEW_THRESHOLD_CENTS").
 """
-import sys
 import threading
 
 import chromadb
 from chromadb.errors import NotFoundError
 
-from assistant.rag_config import DEFAULT_CONFIG
 from assistant.settings import get_settings
 
 _collection = None
@@ -42,12 +39,15 @@ def get_collection():
         return _collection
 
 
-def retrieve(question: str, k: int = DEFAULT_CONFIG.top_k) -> list[dict]:
-    """Return the k chunks closest to the question, best match first."""
-    collection = get_collection()
+def vector_search(question: str, k: int) -> list[dict]:
+    """Return the k chunks closest to the question, best match first.
 
+    Each result has the chunk's metadata plus:
+      distance  Chroma's raw distance (lower = closer)
+      score     1 / (1 + distance), so higher = better like the other searches
+    """
     # Chroma embeds the question with the same default model used for indexing.
-    results = collection.query(
+    results = get_collection().query(
         query_texts=[question],
         n_results=k,
         include=["metadatas", "distances"],
@@ -55,22 +55,6 @@ def retrieve(question: str, k: int = DEFAULT_CONFIG.top_k) -> list[dict]:
 
     # Results are lists of lists (one inner list per query); we sent one query.
     return [
-        {**metadata, "distance": distance}
+        {**metadata, "distance": distance, "score": 1 / (1 + distance)}
         for metadata, distance in zip(results["metadatas"][0], results["distances"][0])
     ]
-
-
-if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit('usage: python -m assistant.retrieve "<question>"')
-
-    try:
-        chunks = retrieve(sys.argv[1])
-    except IndexNotFoundError as error:
-        sys.exit(str(error))
-
-    for rank, chunk in enumerate(chunks, 1):
-        print(
-            f"{rank}. {chunk['distance']:.3f}  {chunk['name']:<28} "
-            f"L{chunk['start_line']}-{chunk['end_line']}  {chunk['path']}"
-        )

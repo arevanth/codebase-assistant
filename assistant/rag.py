@@ -15,7 +15,7 @@ import time
 import anthropic
 
 from assistant.rag_config import DEFAULT_CONFIG, RagConfig
-from assistant.retrieve import IndexNotFoundError, retrieve
+from assistant.search import IndexNotFoundError, retrieve
 
 
 def build_prompt(question: str, chunks: list[dict]) -> str:
@@ -44,7 +44,7 @@ def answer_question(question: str, config: RagConfig = DEFAULT_CONFIG) -> dict:
     start = time.perf_counter()
 
     # 1. Retrieve
-    chunks = retrieve(question, k=config.top_k)
+    chunks = retrieve(question, k=config.top_k, strategy=config.retrieval)
 
     # 2. Generate (structured output)
     response = get_client().messages.create(
@@ -67,7 +67,7 @@ def answer_question(question: str, config: RagConfig = DEFAULT_CONFIG) -> dict:
         "question": question,
         "config_version": config.version,
         "retrieved": [
-            {"path": c["path"], "name": c["name"], "distance": round(c["distance"], 3)}
+            {"path": c["path"], "name": c["name"], "score": round(c["score"], 4)}
             for c in chunks
         ],
         "output": output,  # {"answer", "answerable", "citations"}, or None
@@ -93,7 +93,7 @@ if __name__ == "__main__":
 
     print("Retrieved:")
     for rank, c in enumerate(result["retrieved"], 1):
-        print(f"  {rank}. {c['distance']:.3f}  {c['name']}  ({c['path']})")
+        print(f"  {rank}. {c['score']:.4f}  {c['name']}  ({c['path']})")
     print()
 
     output = result["output"]
