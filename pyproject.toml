@@ -30,4 +30,4 @@ build-backend = "hatchling.build"
 packages = ["assistant"]
 
 [tool.uv.sources]
-agent-core = { git = "https://github.com/arevanth/agent-core", rev = "v0.1.0" }
+agent-core = { git = "https://github.com/arevanth/agent-core", rev = "v0.2.0" }

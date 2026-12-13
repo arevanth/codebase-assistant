@@ -1,12 +1,12 @@
 """
-The agentic RAG agent's tools: search_code, read_lines, and submit_answer.
+The agentic RAG agent's tools: search_code and read_lines.
 
 Each tool pairs a definition (what the model sees) with a function (what our
-code runs). submit_answer's function saves its input: that's the structured
-answer. The loop itself doesn't treat it specially.
+code runs). The final answer isn't a tool: run_agent returns it as an Answer
+(AgentConfig.output_format).
 """
 from agent_core.agent import Tool
-from assistant.config import Answer, RagConfig
+from assistant.config import RagConfig
 from assistant.search import retrieve
 from assistant.search.vector import get_collection
 from assistant.settings import PROJECT_ROOT
@@ -27,10 +27,9 @@ def _format_chunks(chunks: list[dict]) -> str:
     )
 
 
-def build_tools(config: RagConfig, seen: dict[str, dict], submitted: dict) -> tuple[Tool, ...]:
+def build_tools(config: RagConfig, seen: dict[str, dict]) -> tuple[Tool, ...]:
     """The agent's tools for one question. Every chunk a search returns is recorded in
-    `seen` (by id), so the result can report what the agent retrieved; submit_answer
-    saves the agent's answer in `submitted`."""
+    `seen` (by id), so the result can report what the agent retrieved."""
 
     def search_code(query: str) -> str:
         chunks = retrieve(query, k=config.top_k, strategy=config.retrieval)
@@ -48,11 +47,6 @@ def build_tools(config: RagConfig, seen: dict[str, dict], submitted: dict) -> tu
         end = min(end_line, len(lines), start + MAX_READ_LINES - 1)
         body = "\n".join(f"{n:>4} | {lines[n - 1]}" for n in range(start, end + 1))
         return f"# File: {path} (lines {start}-{end} of {len(lines)})\n{body}"
-
-    def submit_answer(**answer) -> str:
-        submitted.clear()
-        submitted.update(answer)
-        return "Answer recorded. Reply with a one-line summary to finish."
 
     return (
         Tool(
@@ -88,14 +82,5 @@ def build_tools(config: RagConfig, seen: dict[str, dict], submitted: dict) -> tu
                 "strict": True,
             },
             function=read_lines,
-        ),
-        Tool(
-            definition={
-                "name": "submit_answer",
-                "description": "Submit your final answer. Call this once, when you're done.",
-                "input_schema": Answer.model_json_schema(),
-                "strict": True,
-            },
-            function=submit_answer,
         ),
     )

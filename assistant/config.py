@@ -44,7 +44,7 @@ You can't see the code directly: use the tools to find it.
   Search for what you need next, based on what you've read: if a function calls another, or
   checks a constant, search for that by name.
 - read_lines shows exact lines of a file, e.g. to see code around a chunk.
-- When you have enough, call submit_answer. Cite the file and lines that support each claim.
+- When you have enough, give your final answer. Cite the file and lines that support each claim.
 
 Answer only from code you've read. If the code doesn't contain the answer, say what's missing
 and set answerable to false. A definite finding that something is absent from the code (for
