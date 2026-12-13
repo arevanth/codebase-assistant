@@ -1,18 +1,27 @@
 """
-Answer a question using retrieved chunks (retrieve + generate).
+Answer a question about the codebase, using a RagConfig:
+  mode="pipeline": retrieve once, then answer once (this module).
+  mode="agentic":  the model searches with tools in a loop (rag.py).
 
 The CLI and the evals both call answer_question() with a RagConfig, so the
 evals test exactly what the CLI runs.
 
 Usage (after running index.py):
     python -m assistant.rag "How does the payment retry logic work?"
+    python -m assistant.rag "Is there a bug if pay() is retried?" --config rag-v3-agentic
 """
-import sys
-import time
+if __name__ == "__main__":
+    # CLI only: load .env before the imports below, because agent_core.tracing checks the
+    # LANGFUSE_* keys when it's first imported. Production sets real env vars.
+    from dotenv import load_dotenv
 
-from assistant.llm import LLMError, get_llm_client
-from assistant.rag_config import DEFAULT_CONFIG, RagConfig
-from assistant.search import IndexNotFoundError, retrieve
+    load_dotenv()
+
+import time  # noqa: E402
+
+from assistant.agentic_rag.rag import answer_agentic  # noqa: E402
+from assistant.config import DEFAULT_CONFIG, Answer, RagConfig  # noqa: E402
+from assistant.search import retrieve  # noqa: E402
 
 
 def build_prompt(question: str, chunks: list[dict]) -> str:
@@ -26,19 +35,21 @@ def build_prompt(question: str, chunks: list[dict]) -> str:
 
 
 def answer_question(question: str, config: RagConfig = DEFAULT_CONFIG) -> dict:
-    """Retrieve chunks, ask the configured model, and return everything as a dict."""
+    """Answer the question with the given config; return everything as a dict."""
+    if config.mode == "agentic":
+        return answer_agentic(question, config)
+
     start = time.perf_counter()
 
     # 1. Retrieve
     chunks = retrieve(question, k=config.top_k, strategy=config.retrieval)
 
-    # 2. Generate (structured output). data is None if the reply was cut off or refused.
-    response = get_llm_client(config.provider).generate_json(
-        model=config.model,
-        system=config.system_prompt,
+    # 2. Generate (structured output). output is None if the reply was cut off or refused.
+    parsed = config.llm.parse(
         prompt=build_prompt(question, chunks),
-        schema=config.answer_schema,
+        output_format=Answer,
         max_tokens=config.max_tokens,
+        system_prompt=config.system_prompt,
     )
 
     return {
@@ -48,24 +59,29 @@ def answer_question(question: str, config: RagConfig = DEFAULT_CONFIG) -> dict:
             {"path": c["path"], "name": c["name"], "score": round(c["score"], 4)}
             for c in chunks
         ],
-        "output": response.data,  # {"answer", "answerable", "citations"}, or None
-        "stop_reason": response.stop_reason,
-        "input_tokens": response.input_tokens,
-        "output_tokens": response.output_tokens,
+        "output": parsed.output.model_dump() if parsed.output else None,  # {"answer", "answerable", "citations"}
+        "stop_reason": parsed.stop_reason,
+        "input_tokens": parsed.input_tokens,
+        "output_tokens": parsed.output_tokens,
         "latency_s": round(time.perf_counter() - start, 2),
     }
 
 
-if __name__ == "__main__":
-    from dotenv import load_dotenv
+def main() -> None:
+    import argparse
+    import sys
 
-    load_dotenv()  # local development only; production sets real env vars
+    from agent_core.llm import LLMError
+    from assistant.config import CONFIGS
+    from assistant.search import IndexNotFoundError
 
-    if len(sys.argv) != 2:
-        sys.exit('usage: python -m assistant.rag "<question>"')
+    parser = argparse.ArgumentParser()
+    parser.add_argument("question")
+    parser.add_argument("--config", choices=sorted(CONFIGS), default=DEFAULT_CONFIG.version)
+    args = parser.parse_args()
 
     try:
-        result = answer_question(sys.argv[1])
+        result = answer_question(args.question, CONFIGS[args.config])
     except (IndexNotFoundError, LLMError) as error:
         sys.exit(str(error))
 
@@ -84,5 +100,10 @@ if __name__ == "__main__":
         for c in output["citations"]:
             print(f"  - {c['file']} L{c['start_line']}-{c['end_line']}")
 
+    turns = f" | {result['turns']} turns" if "turns" in result else ""
     print(f"\n--- tokens: {result['input_tokens']} in / {result['output_tokens']} out"
-          f" | {result['latency_s']}s ---")
+          f" | {result['latency_s']}s{turns} ---")
+
+
+if __name__ == "__main__":
+    main()

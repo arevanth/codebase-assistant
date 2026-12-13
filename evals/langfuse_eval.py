@@ -6,20 +6,23 @@ Usage (from the project root):
     python -m evals.langfuse_eval                          # rag-v1
     python -m evals.langfuse_eval --config rag-v2-hybrid   # any version in CONFIGS
 """
-import argparse
-import asyncio
-import json
-from datetime import datetime, timezone
-from pathlib import Path
-
+# Load .env first: agent_core.tracing checks the LANGFUSE_* keys when it's first
+# imported, and turns tracing (and with it the experiment upload) off if they're missing.
 from dotenv import load_dotenv
-from langfuse import Evaluation, get_client
-
-from assistant.rag import answer_question
-from assistant.rag_config import CONFIGS, DEFAULT_CONFIG, RagConfig
-from evals.judge import JUDGE_MODEL, JUDGE_PROVIDER, judge
 
 load_dotenv()
+
+import argparse  # noqa: E402
+import asyncio  # noqa: E402
+import json  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from langfuse import Evaluation, get_client  # noqa: E402
+
+from assistant.rag import answer_question  # noqa: E402
+from assistant.config import CONFIGS, DEFAULT_CONFIG, RagConfig  # noqa: E402
+from evals.judge import JUDGE_MODEL, JUDGE_PROVIDER, judge  # noqa: E402
 
 VERDICT_VALUES = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
 
@@ -150,7 +153,7 @@ async def judge_check(*, input, output, expected_output, metadata, **kwargs):
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", choices=sorted(CONFIGS), default=DEFAULT_CONFIG.version,
-                        help="RagConfig version to evaluate (see assistant/rag_config.py)")
+                        help="RagConfig version to evaluate (see assistant/config.py)")
     config = CONFIGS[parser.parse_args().config]
 
     langfuse = get_client()  # reads LANGFUSE_* keys from the environment

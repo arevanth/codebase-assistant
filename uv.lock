@@ -7,6 +7,16 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "agent-core"
+version = "0.1.0"
+source = { git = "https://github.com/arevanth/agent-core?rev=v0.1.0#92b1b033efc0b109c285e97f51255b59a159eb37" }
+dependencies = [
+    { name = "anthropic" },
+    { name = "langfuse" },
+    { name = "pydantic" },
+]
+
+[[package]]
 name = "aiohappyeyeballs"
 version = "2.7.1"
 source = { registry = "https://pypi.org/simple" }
@@ -490,29 +500,28 @@ name = "codebase-assistant"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "anthropic" },
+    { name = "agent-core" },
     { name = "chromadb" },
+    { name = "langfuse" },
+    { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "python-dotenv" },
     { name = "rank-bm25" },
 ]
 
-[package.dev-dependencies]
-dev = [
-    { name = "langfuse" },
-]
-
 [package.metadata]
 requires-dist = [
-    { name = "anthropic", specifier = ">=2.14,<3" },
+    { name = "agent-core", git = "https://github.com/arevanth/agent-core?rev=v0.1.0" },
     { name = "chromadb", specifier = ">=1.5.9,<2" },
+    { name = "langfuse", specifier = ">=5.2,<6" },
+    { name = "pydantic", specifier = ">=2.14,<3" },
     { name = "pydantic-settings", specifier = ">=2.16,<3" },
     { name = "python-dotenv", specifier = ">=1.2.4,<2" },
     { name = "rank-bm25", specifier = ">=0.2.2,<0.3" },
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "langfuse", specifier = ">=5.2,<6" }]
+dev = []
 
 [[package]]
 name = "colorama"
@@ -1036,7 +1045,7 @@ wheels = [
 
 [[package]]
 name = "langfuse"
-version = "5.2.0"
+version = "5.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "backoff" },
@@ -1049,9 +1058,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "wrapt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/37/b3/65dbc94d809676053b65e89fda729ef7d8a1d13bbb89f2ab407639f631f2/langfuse-5.2.0.tar.gz", hash = "sha256:8cde9e91b44b53444906af9b37efa9c29c647a9f45f9f8435a638026cb3d4693", size = 383092, upload-time = "2026-11-05T09:53:48.439Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/bf/34/09a0cecfa40ccd932ec8047f23d1ffefdba38f774b9fd484b71c336a6729/langfuse-5.3.0.tar.gz", hash = "sha256:be20e84c01e4b1fd9a38116160ec5fe1c925f8e79d79006913575a84e08af669", size = 410152, upload-time = "2026-12-02T09:07:02.366Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f0/48/715e2b612d5d20989e4a338c27d78bef43de327f2192c9b20421f5648868/langfuse-5.2.0-py3-none-any.whl", hash = "sha256:4763cbad358960f1036078a4c6e9f86f04690ea566541709c2c40aa1998e2b0f", size = 660151, upload-time = "2026-11-05T09:53:49.817Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/6a/0c9bc8f9d07b1172203076036728b38e2d605e4e0985b419aec18d366368/langfuse-5.3.0-py3-none-any.whl", hash = "sha256:06a9c8971116227394d44f4d616b3c4c21508213b72d4802f0eaa8da96badbce", size = 713944, upload-time = "2026-12-02T09:07:04.268Z" },
 ]
 
 [[package]]

@@ -3,7 +3,7 @@ Deployment settings: things that differ between environments (laptop, CI,
 production) but not in code. Read from environment variables.
 
 Behaviour that affects answer quality (model, prompt, top_k) is NOT here:
-it lives in rag_config.py, versioned and evaluated.
+it lives in config.py, versioned and evaluated.
 
 Environment variables (all optional):
     CODEBASE_ASSISTANT_CHROMA_PATH   where the Chroma index lives

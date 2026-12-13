@@ -8,7 +8,11 @@ same thing a user reads.
 
 Used by evals/langfuse_eval.py.
 """
-from assistant.llm import LLMError, get_llm_client
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from agent_core.llm import LLMError, make_llm
 
 # A different, stronger model than the one being graded, to reduce self-preference bias.
 JUDGE_PROVIDER = "anthropic"
@@ -19,28 +23,19 @@ Be strict and literal. A key fact counts as present only if the answer clearly s
 paraphrasing is fine, but hedging ("it might", "it depends") or omitting it is not.
 Judge only what the answer says. Don't reward length or style."""
 
-VERDICT_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "facts": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "fact": {"type": "string"},
-                    "present": {"type": "boolean"},
-                },
-                "required": ["fact", "present"],
-                "additionalProperties": False,
-            },
-        },
-        "contradictions": {"type": "array", "items": {"type": "string"}},
-        "verdict": {"type": "string", "enum": ["correct", "partial", "incorrect"]},
-        "reason": {"type": "string"},
-    },
-    "required": ["facts", "contradictions", "verdict", "reason"],
-    "additionalProperties": False,
-}
+
+class FactCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fact: str
+    present: bool
+
+
+class Verdict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    facts: list[FactCheck]
+    contradictions: list[str]
+    verdict: Literal["correct", "partial", "incorrect"]
+    reason: str
 
 
 def judge_prompt(case: dict, answer: str) -> str:
@@ -71,13 +66,12 @@ def judge_prompt(case: dict, answer: str) -> str:
 
 
 def judge(case: dict, answer: str) -> dict:
-    response = get_llm_client(JUDGE_PROVIDER).generate_json(
-        model=JUDGE_MODEL,
-        system=JUDGE_SYSTEM_PROMPT,
+    parsed = make_llm(JUDGE_PROVIDER, JUDGE_MODEL).parse(
         prompt=judge_prompt(case, answer),
-        schema=VERDICT_SCHEMA,
+        output_format=Verdict,
         max_tokens=1024,
+        system_prompt=JUDGE_SYSTEM_PROMPT,
     )
-    if response.data is None:
-        raise LLMError(f"Judge reply incomplete (stop_reason={response.provider_stop_reason})")
-    return response.data
+    if parsed.output is None:
+        raise LLMError(f"Judge reply incomplete (stop_reason={parsed.stop_reason})")
+    return parsed.output.model_dump()

@@ -7,8 +7,10 @@ requires-python = ">=3.13"
 # Direct runtime dependencies only. Exact versions of everything (including
 # transitive packages) are pinned in uv.lock, which uv generates.
 dependencies = [
-    "anthropic>=2.14,<3",
+    "agent-core",
     "chromadb>=1.5.9,<2",
+    "langfuse>=5.2,<6",
+    "pydantic>=2.14,<3",
     "pydantic-settings>=2.16,<3",
     "python-dotenv>=1.2.4,<2",
     "rank-bm25>=0.2.2,<0.3",
@@ -17,9 +19,7 @@ dependencies = [
 [dependency-groups]
 # Development-only tools. `uv sync` installs these locally;
 # production installs skip them with `uv sync --no-dev`.
-dev = [
-    "langfuse>=5.2,<6",
-]
+dev = []
 
 [build-system]
 requires = ["hatchling"]
@@ -28,3 +28,6 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 # Ship only the application package; evals/ stays out of the deployable build.
 packages = ["assistant"]
+
+[tool.uv.sources]
+agent-core = { git = "https://github.com/arevanth/agent-core", rev = "v0.1.0" }

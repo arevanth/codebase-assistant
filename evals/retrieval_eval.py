@@ -14,7 +14,7 @@ import argparse
 import json
 from pathlib import Path
 
-from assistant.rag_config import DEFAULT_CONFIG
+from assistant.config import DEFAULT_CONFIG
 from assistant.search import retrieve
 
 DATASET = Path(__file__).parent / "retrieval_questions.json"
