@@ -1,11 +1,10 @@
 # ShopKart: test questions with answer key
 
-A small e-commerce backend for testing `ask.py`. Start with
-`shopkart/orders/service.py` (176 lines). Line numbers refer to that file
-unless noted otherwise.
+A small e-commerce backend (`codebases/shopkart`) for testing the assistant.
+Line numbers refer to `orders/service.py` unless noted otherwise.
 
-Run:
-    python ask.py shopkart/orders/service.py "<question>"
+Run (after `python -m assistant.index codebases/shopkart`):
+    python -m assistant.rag "<question>"
 
 Record for each question: correct / partly correct / wrong, plus whether the
 line citations were accurate. This becomes your first eval set in Stage 3.
@@ -80,7 +79,7 @@ needs_review → needs_review, which isn't allowed, so it raises OrderError
 
 ---
 
-## Multi-file questions (paste several files once ask.py supports it)
+## Multi-file questions (need chunks from several files)
 
 - How does the retry delay grow, and what's the longest wait? (service.py + config.py:
   0.5s, 1.0s, … capped at 8s; with the default 3 retries you only see 0.5s and 1.0s.)
