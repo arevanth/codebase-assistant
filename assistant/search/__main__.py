@@ -9,7 +9,7 @@ Usage:
 import argparse
 import sys
 
-from assistant.search import IndexNotFoundError, retrieve
+from assistant.search import STRATEGIES, IndexNotFoundError, retrieve
 
 
 def show(question: str, strategy: str, k: int) -> None:
@@ -18,7 +18,9 @@ def show(question: str, strategy: str, k: int) -> None:
         extra = ""
         if strategy == "hybrid":
             extra = f"  (vector #{chunk['vector_rank'] or '-'}, bm25 #{chunk['bm25_rank'] or '-'})"
-        print(f"{rank}. {chunk['score']:.4f}  {chunk['name']:<28} "
+        elif strategy == "hybrid_rerank":
+            extra = f"  (hybrid #{chunk['hybrid_rank']})"
+        print(f"{rank}. {chunk['score']:.4f}  {chunk['name']:<32} "
               f"L{chunk['start_line']}-{chunk['end_line']}  {chunk['path']}{extra}")
     print()
 
@@ -26,11 +28,11 @@ def show(question: str, strategy: str, k: int) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("question")
-    parser.add_argument("--strategy", choices=["vector", "bm25", "hybrid", "all"], default="vector")
+    parser.add_argument("--strategy", choices=[*STRATEGIES, "all"], default="vector")
     parser.add_argument("-k", type=int, default=5)
     args = parser.parse_args()
 
-    strategies = ["vector", "bm25", "hybrid"] if args.strategy == "all" else [args.strategy]
+    strategies = STRATEGIES if args.strategy == "all" else [args.strategy]
     try:
         for strategy in strategies:
             show(args.question, strategy, args.k)

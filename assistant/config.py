@@ -62,7 +62,7 @@ class RagConfig:
     # Recorded for traceability only: retrieval still uses Chroma's default
     # model, set when the index was built. Changing this field changes nothing yet.
     embedding_model: str
-    retrieval: Strategy = "vector"  # "vector" | "bm25" | "hybrid"; see assistant/search
+    retrieval: Strategy = "vector"  # "vector" | "bm25" | "hybrid" | "hybrid_rerank"; see assistant/search
     provider: Provider = "anthropic"  # which LLM client runs `model`; see assistant/llm
     # "pipeline": retrieve once, answer once (rag.py).
     # "agentic": the model searches with tools in a loop (rag.py).
@@ -113,6 +113,10 @@ DEFAULT_CONFIG = RagConfig(
 # of hybrid search.
 RAG_V2_HYBRID = replace(DEFAULT_CONFIG, version="rag-v2-hybrid", retrieval="hybrid")
 
+# Same as rag-v2 except a cross-encoder reranks hybrid's top 20, so an eval
+# comparison isolates the reranker.
+RAG_V4_RERANK = replace(RAG_V2_HYBRID, version="rag-v4-rerank", retrieval="hybrid_rerank")
+
 # Agentic RAG on top of v2's hybrid search. Its prompt and per-call max_tokens
 # differ too (the agent needs tool instructions and room to reason), so compare
 # it to v2 as a whole system, not as a single-variable change.
@@ -126,4 +130,4 @@ RAG_V3_AGENTIC = replace(
 )
 
 # Every config by version, so evals can pick one by name.
-CONFIGS = {config.version: config for config in (DEFAULT_CONFIG, RAG_V2_HYBRID, RAG_V3_AGENTIC)}
+CONFIGS = {config.version: config for config in (DEFAULT_CONFIG, RAG_V2_HYBRID, RAG_V3_AGENTIC, RAG_V4_RERANK)}

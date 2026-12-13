@@ -7,15 +7,15 @@ the question to be answerable, as "<file path suffix>::<chunk name>".
 Usage (after indexing):
     python -m evals.retrieval_eval                      # vector, k from DEFAULT_CONFIG.top_k
     python -m evals.retrieval_eval -k 3                 # try other k values
-    python -m evals.retrieval_eval --strategy hybrid    # vector | bm25 | hybrid
-    python -m evals.retrieval_eval --strategy all       # compare all three
+    python -m evals.retrieval_eval --strategy hybrid    # vector | bm25 | hybrid | hybrid_rerank
+    python -m evals.retrieval_eval --strategy all       # compare all of them
 """
 import argparse
 import json
 from pathlib import Path
 
 from assistant.config import DEFAULT_CONFIG
-from assistant.search import retrieve
+from assistant.search import STRATEGIES, retrieve
 
 DATASET = Path(__file__).parent / "retrieval_questions.json"
 
@@ -63,16 +63,16 @@ def evaluate(k: int, strategy: str) -> tuple[float, float]:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("-k", type=int, default=DEFAULT_CONFIG.top_k)
-    parser.add_argument("--strategy", choices=["vector", "bm25", "hybrid", "all"], default="vector")
+    parser.add_argument("--strategy", choices=[*STRATEGIES, "all"], default="vector")
     args = parser.parse_args()
 
-    strategies = ["vector", "bm25", "hybrid"] if args.strategy == "all" else [args.strategy]
+    strategies = STRATEGIES if args.strategy == "all" else [args.strategy]
     summary = {strategy: evaluate(args.k, strategy) for strategy in strategies}
 
     if len(summary) > 1:
-        print(f"{'strategy':<8}  recall@{args.k}  hit rate@{args.k}")
+        print(f"{'strategy':<13}  recall@{args.k}  hit rate@{args.k}")
         for strategy, (recall, hit_rate) in summary.items():
-            print(f"{strategy:<8}  {recall:>8.2f}  {hit_rate:>10.2f}")
+            print(f"{strategy:<13}  {recall:>8.2f}  {hit_rate:>10.2f}")
 
 
 if __name__ == "__main__":
