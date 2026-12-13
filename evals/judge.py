@@ -8,12 +8,10 @@ same thing a user reads.
 
 Used by evals/langfuse_eval.py.
 """
-import functools
-import json
-
-import anthropic
+from assistant.llm import LLMError, get_llm_client
 
 # A different, stronger model than the one being graded, to reduce self-preference bias.
+JUDGE_PROVIDER = "anthropic"
 JUDGE_MODEL = "claude-opus-5-5"
 
 JUDGE_SYSTEM_PROMPT = """You grade answers from a codebase Q&A assistant against an answer key.
@@ -72,19 +70,14 @@ def judge_prompt(case: dict, answer: str) -> str:
     )
 
 
-@functools.cache
-def get_client() -> anthropic.Anthropic:
-    """One shared, thread-safe client for all judge calls, created on first use."""
-    return anthropic.Anthropic()
-
-
 def judge(case: dict, answer: str) -> dict:
-    response = get_client().messages.create(
+    response = get_llm_client(JUDGE_PROVIDER).generate_json(
         model=JUDGE_MODEL,
-        max_tokens=1024,
         system=JUDGE_SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": judge_prompt(case, answer)}],
-        output_config={"format": {"type": "json_schema", "schema": VERDICT_SCHEMA}},
+        prompt=judge_prompt(case, answer),
+        schema=VERDICT_SCHEMA,
+        max_tokens=1024,
     )
-    text = next(b.text for b in response.content if b.type == "text")
-    return json.loads(text)
+    if response.data is None:
+        raise LLMError(f"Judge reply incomplete (stop_reason={response.provider_stop_reason})")
+    return response.data

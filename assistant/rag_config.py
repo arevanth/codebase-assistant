@@ -9,6 +9,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field, replace
 
+from assistant.llm import Provider
 from assistant.search import Strategy
 
 SYSTEM_PROMPT = """You are a senior engineer helping a teammate understand a codebase.
@@ -53,6 +54,7 @@ class RagConfig:
     # model, set when the index was built. Changing this field changes nothing yet.
     embedding_model: str
     retrieval: Strategy = "vector"  # "vector" | "bm25" | "hybrid"; see assistant/search
+    provider: Provider = "anthropic"  # which LLM client runs `model`; see assistant/llm
 
     def as_metadata(self) -> dict[str, str]:
         """Flat string fields for tracing tools (e.g. Langfuse run metadata).
@@ -63,6 +65,7 @@ class RagConfig:
         """
         return {
             "config_version": self.version,
+            "provider": self.provider,
             "model": self.model,
             "max_tokens": str(self.max_tokens),
             "top_k": str(self.top_k),

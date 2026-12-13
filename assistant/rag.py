@@ -7,13 +7,10 @@ evals test exactly what the CLI runs.
 Usage (after running index.py):
     python -m assistant.rag "How does the payment retry logic work?"
 """
-import functools
-import json
 import sys
 import time
 
-import anthropic
-
+from assistant.llm import LLMError, get_llm_client
 from assistant.rag_config import DEFAULT_CONFIG, RagConfig
 from assistant.search import IndexNotFoundError, retrieve
 
@@ -28,40 +25,21 @@ def build_prompt(question: str, chunks: list[dict]) -> str:
     return f"<context>\n{context}\n</context>\n\n<question>{question}</question>"
 
 
-@functools.cache
-def get_client() -> anthropic.Anthropic:
-    """One shared client per process, created on first use.
-
-    The client holds a connection pool, so reusing it avoids a new TLS
-    handshake per request. It's thread-safe, so concurrent callers can share it.
-    Created lazily so importing this module doesn't need an API key.
-    """
-    return anthropic.Anthropic()
-
-
 def answer_question(question: str, config: RagConfig = DEFAULT_CONFIG) -> dict:
-    """Retrieve chunks, ask Claude, and return everything as a dict."""
+    """Retrieve chunks, ask the configured model, and return everything as a dict."""
     start = time.perf_counter()
 
     # 1. Retrieve
     chunks = retrieve(question, k=config.top_k, strategy=config.retrieval)
 
-    # 2. Generate (structured output)
-    response = get_client().messages.create(
+    # 2. Generate (structured output). data is None if the reply was cut off or refused.
+    response = get_llm_client(config.provider).generate_json(
         model=config.model,
-        max_tokens=config.max_tokens,
         system=config.system_prompt,
-        messages=[{"role": "user", "content": build_prompt(question, chunks)}],
-        output_config={"format": {"type": "json_schema", "schema": config.answer_schema}},
+        prompt=build_prompt(question, chunks),
+        schema=config.answer_schema,
+        max_tokens=config.max_tokens,
     )
-
-    # 3. Parse. A reply cut off by max_tokens isn't valid JSON.
-    output = None
-    if response.stop_reason != "max_tokens":
-        # The first block can be a thinking block, so find the text block.
-        text = next((b.text for b in response.content if b.type == "text"), None)
-        if text is not None:
-            output = json.loads(text)
 
     return {
         "question": question,
@@ -70,10 +48,10 @@ def answer_question(question: str, config: RagConfig = DEFAULT_CONFIG) -> dict:
             {"path": c["path"], "name": c["name"], "score": round(c["score"], 4)}
             for c in chunks
         ],
-        "output": output,  # {"answer", "answerable", "citations"}, or None
+        "output": response.data,  # {"answer", "answerable", "citations"}, or None
         "stop_reason": response.stop_reason,
-        "input_tokens": response.usage.input_tokens,
-        "output_tokens": response.usage.output_tokens,
+        "input_tokens": response.input_tokens,
+        "output_tokens": response.output_tokens,
         "latency_s": round(time.perf_counter() - start, 2),
     }
 
@@ -88,7 +66,7 @@ if __name__ == "__main__":
 
     try:
         result = answer_question(sys.argv[1])
-    except IndexNotFoundError as error:
+    except (IndexNotFoundError, LLMError) as error:
         sys.exit(str(error))
 
     print("Retrieved:")

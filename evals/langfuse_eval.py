@@ -17,7 +17,7 @@ from langfuse import Evaluation, get_client
 
 from assistant.rag import answer_question
 from assistant.rag_config import CONFIGS, DEFAULT_CONFIG, RagConfig
-from evals.judge import JUDGE_MODEL, judge
+from evals.judge import JUDGE_MODEL, JUDGE_PROVIDER, judge
 
 load_dotenv()
 
@@ -157,7 +157,7 @@ def main() -> None:
     result = langfuse.run_experiment(
         name=EXPERIMENT_NAME,
         run_name=f"{config.version} {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
-        metadata={**config.as_metadata(), "judge_model": JUDGE_MODEL},
+        metadata={**config.as_metadata(), "judge_provider": JUDGE_PROVIDER, "judge_model": JUDGE_MODEL},
         data=load_items(),
         task=make_task(config),
         evaluators=[trap_check, answered_check, retrieval_check, citation_check, judge_check],
