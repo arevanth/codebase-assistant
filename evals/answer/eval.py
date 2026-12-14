@@ -1,10 +1,10 @@
 """
-Step 2: run the answer eval as a Langfuse experiment, using the dataset
+Answer eval: run a RagConfig on the answer questions as a Langfuse experiment, using the dataset
 from git (local data, nothing uploaded).
 
 Usage (from the project root):
-    python -m evals.langfuse_eval                          # rag-v1
-    python -m evals.langfuse_eval --config rag-v2-hybrid   # any version in CONFIGS
+    python -m evals.answer.eval                          # rag-v1
+    python -m evals.answer.eval --config rag-v2-hybrid   # any version in CONFIGS
 """
 # Load .env first: agent_core.tracing checks the LANGFUSE_* keys when it's first
 # imported, and turns tracing (and with it the experiment upload) off if they're missing.
@@ -22,11 +22,11 @@ from langfuse import Evaluation, get_client  # noqa: E402
 
 from assistant.rag import answer_question  # noqa: E402
 from assistant.config import CONFIGS, DEFAULT_CONFIG, RagConfig  # noqa: E402
-from evals.judge import JUDGE_MODEL, JUDGE_PROVIDER, judge  # noqa: E402
+from evals.answer.judge import JUDGE_MODEL, JUDGE_PROVIDER, judge  # noqa: E402
 
 VERDICT_VALUES = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
 
-DATASET = Path(__file__).with_name("answer_questions.json")
+DATASET = Path(__file__).with_name("questions.json")
 
 # Stable across runs, so every config version's runs sit side by side in one
 # Langfuse experiment. Each run is named after the config version it tested.
@@ -95,7 +95,7 @@ def retrieval_check(*, output, metadata, **kwargs):
     """Code check, answerable questions only: fraction of the files the answer
     needs that appear among the retrieved chunks.
 
-    File-level, so coarser than retrieval_eval.py's chunk-level check. Low
+    File-level, so coarser than evals/retrieval/eval.py's chunk-level check. Low
     retrieval with a bad answer points at retrieval, not generation.
     Scored even when the reply was cut off, since retrieval happened first.
     """

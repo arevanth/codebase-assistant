@@ -6,7 +6,7 @@ For each answer, the judge checks every key fact from the answer key
 correct / partial / incorrect. The judge sees only the answer text, the
 same thing a user reads.
 
-Used by evals/langfuse_eval.py.
+Used by evals/answer/eval.py.
 """
 from typing import Literal
 

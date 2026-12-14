@@ -10,7 +10,7 @@ accurate, but it runs once per chunk, so it only scores a shortlist.
 
 The model (ms-marco-MiniLM-L-6-v2, ~80 MB) runs locally on CPU via fastembed
 (ONNX, no PyTorch). It's downloaded on first use. It was trained on web search
-(MS MARCO), not code, so measure it with evals/retrieval_eval.py.
+(MS MARCO), not code, so measure it with evals/retrieval/eval.py.
 """
 import math
 import re
